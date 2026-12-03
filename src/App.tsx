@@ -3,10 +3,11 @@ import confetti from "canvas-confetti";
 import { PenLine } from "lucide-react";
 import { CFG, CURRENT_YEAR, SECRET, YEARS, type CardStyleId } from "./constants/wishesConfig";
 import {
+  containsConfirmedWish,
   filterPublicWishes,
-  mergeLocalAndRemoteWishes,
+  isValidPostResponseBody,
   searchAndFilterWishes,
-  type RawWish,
+  type RawWishInput,
   type Wish,
 } from "./utils/wishes";
 import { Navbar } from "./components/Navbar";
@@ -16,27 +17,10 @@ import { WishesWall } from "./components/WishesWall";
 import { WishComposer } from "./components/WishComposer";
 import { WishViewerDialog } from "./components/WishViewerDialog";
 
-const LOCAL_STORAGE_KEY = "abdelhamid_hbd_local_wishes_v1";
+const LEGACY_LOCAL_STORAGE_KEY = "abdelhamid_hbd_local_wishes_v1";
 
-function loadLocalWishes(): Wish[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalWish(wish: Wish) {
-  try {
-    const existing = loadLocalWishes();
-    const updated = [wish, ...existing].slice(0, 30);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-  } catch {
-    // ignore storage quota errors
-  }
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function fireCelebrationConfetti(big = true) {
@@ -69,7 +53,6 @@ function fireCelebrationConfetti(big = true) {
 export default function App() {
   const [year, setYear] = useState<number>(CURRENT_YEAR);
   const [remoteByYear, setRemoteByYear] = useState<Record<number, Wish[]>>({});
-  const [localWishes, setLocalWishes] = useState<Wish[]>(() => loadLocalWishes());
   const [loadingYear, setLoadingYear] = useState<number | null>(CURRENT_YEAR);
   const [errorYear, setErrorYear] = useState<number | null>(null);
 
@@ -86,6 +69,15 @@ export default function App() {
   const [toastOpen, setToastOpen] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
   const candleTimerRef = useRef<number | null>(null);
+
+  // Clean up any legacy localStorage wish cache from earlier builds
+  useEffect(() => {
+    try {
+      localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
 
   useEffect(() => {
     const target = document.getElementById("write");
@@ -106,19 +98,25 @@ export default function App() {
   }, []);
 
   const fetchWishes = useCallback(
-    async (targetYear: number, quiet = false) => {
+    async (targetYear: number, quiet = false): Promise<Wish[] | null> => {
       if (!quiet) {
         setLoadingYear(targetYear);
         setErrorYear((prev) => (prev === targetYear ? null : prev));
       }
       try {
-        const response = await fetch(`${CFG.api}?year=${targetYear}`);
-        const data = (await response.json()) as RawWish[];
+        const response = await fetch(`${CFG.api}?year=${targetYear}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = (await response.json()) as RawWishInput[];
         if (!Array.isArray(data)) throw new Error("Invalid API payload");
-        setRemoteByYear((prev) => ({ ...prev, [targetYear]: filterPublicWishes(data) }));
+        const parsed = filterPublicWishes(data);
+        setRemoteByYear((prev) => ({ ...prev, [targetYear]: parsed }));
         setErrorYear((prev) => (prev === targetYear ? null : prev));
+        return parsed;
       } catch {
         if (!quiet) setErrorYear(targetYear);
+        return null;
       } finally {
         if (!quiet) {
           setLoadingYear((prev) => (prev === targetYear ? null : prev));
@@ -142,15 +140,10 @@ export default function App() {
     loadingYear !== year &&
     errorYear !== year;
 
-  const remoteWishes = useMemo(() => remoteByYear[year] ?? [], [remoteByYear, year]);
+  const allWishes = useMemo(() => remoteByYear[year] ?? [], [remoteByYear, year]);
   const currentYearCount = useMemo(
-    () => mergeLocalAndRemoteWishes(remoteByYear[CURRENT_YEAR] ?? [], localWishes).length,
-    [remoteByYear, localWishes]
-  );
-
-  const allWishes = useMemo(
-    () => (isCurrentYear ? mergeLocalAndRemoteWishes(remoteWishes, localWishes) : remoteWishes),
-    [isCurrentYear, remoteWishes, localWishes]
+    () => (remoteByYear[CURRENT_YEAR] ?? []).length,
+    [remoteByYear]
   );
 
   const filteredWishes = useMemo(
@@ -163,11 +156,14 @@ export default function App() {
       ? filteredWishes[selectedIdx]
       : null;
 
-  async function handleSubmitWish(payload: Wish): Promise<boolean> {
+  async function handleSubmitWish(
+    payload: Wish
+  ): Promise<{ ok: boolean; error?: string }> {
     setSubmitting(true);
     try {
-      await fetch(CFG.api, {
+      const response = await fetch(CFG.api, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           Name: payload.Name,
           Message: payload.Message,
@@ -175,31 +171,58 @@ export default function App() {
           Avatar: payload.Avatar,
           CardStyle: payload.CardStyle,
         }),
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
       });
 
-      fireCelebrationConfetti(true);
+      const bodyText = await response.text().catch(() => "");
+      if (!response.ok || !isValidPostResponseBody(bodyText)) {
+        const failMsg = "التهنئة ماتأكدتش في السيرفر. جرّب تاني.";
+        showToast(failMsg);
+        return { ok: false, error: failMsg };
+      }
 
       if (payload.MessageType === SECRET) {
-        showToast("وصلت رسالتك السرية لعبحميد بس. شكراً ليك!");
-      } else {
-        const optimisticWish: Wish = { ...payload, isLocalOptimistic: true };
-        saveLocalWish(optimisticWish);
-        setLocalWishes((prev) => [optimisticWish, ...prev]);
-        setQuery("");
-        setStyleFilter("ALL");
-        setYear(CURRENT_YEAR);
-        setShownCount(CFG.page);
-        showToast("وصلت تهنئتك وبقت على الحيطة. شكراً ليك!");
-        window.setTimeout(() => {
-          document.getElementById("wall")?.scrollIntoView({ behavior: "smooth" });
-        }, 550);
+        fireCelebrationConfetti(true);
+        showToast("وصلت رسالتك السرية لعبحميد واتسجلت بنجاح. شكراً ليك!");
+        return { ok: true };
       }
-      return true;
+
+      // Poll backend GET until the newly submitted public wish actually appears in live sheet data.
+      const retryDelays = [0, 800, 1200, 1600];
+      let confirmedWishes: Wish[] | null = null;
+      let confirmedInBackend = false;
+
+      for (const delay of retryDelays) {
+        if (delay > 0) await waitMs(delay);
+        const latest = await fetchWishes(CURRENT_YEAR, true);
+        if (latest && containsConfirmedWish(latest, payload)) {
+          confirmedWishes = latest;
+          confirmedInBackend = true;
+          break;
+        }
+      }
+
+      if (!confirmedInBackend || !confirmedWishes) {
+        const unconfirmedMsg =
+          "مقدرناش نتأكد إن التهنئة اتسجلت في البيانات. اتأكد من النت وحاول تاني.";
+        showToast(unconfirmedMsg);
+        return { ok: false, error: unconfirmedMsg };
+      }
+
+      setRemoteByYear((prev) => ({ ...prev, [CURRENT_YEAR]: confirmedWishes }));
+      setQuery("");
+      setStyleFilter("ALL");
+      setYear(CURRENT_YEAR);
+      setShownCount(CFG.page);
+      fireCelebrationConfetti(true);
+      showToast("اتسجلت تهنئتك وظهرت رسمياً على الحيطة. شكراً ليك!");
+      window.setTimeout(() => {
+        document.getElementById("wall")?.scrollIntoView({ behavior: "smooth" });
+      }, 450);
+      return { ok: true };
     } catch {
-      showToast("التهنئة ماتبعتتش. اتأكد من النت وجرّب تاني.");
-      return false;
+      const netMsg = "التهنئة ماتبعتتش. اتأكد من النت وجرّب تاني.";
+      showToast(netMsg);
+      return { ok: false, error: netMsg };
     } finally {
       setSubmitting(false);
     }

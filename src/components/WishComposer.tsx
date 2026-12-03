@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Sparkles, Send } from "lucide-react";
+import { Loader2, Sparkles, Send } from "lucide-react";
 import {
   AVATARS,
   PUBLIC,
@@ -13,7 +13,7 @@ import { WishPaper } from "./WishPaper";
 
 interface WishComposerProps {
   submitting: boolean;
-  onSubmitWish: (payload: Wish) => Promise<boolean>;
+  onSubmitWish: (payload: Wish) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function WishComposer({ submitting, onSubmitWish }: WishComposerProps) {
@@ -43,16 +43,18 @@ export function WishComposer({ submitting, onSubmitWish }: WishComposerProps) {
       return;
     }
     setErrorMsg(null);
-    const ok = await onSubmitWish({
+    const res = await onSubmitWish({
       Name: name.trim(),
       Message: message.trim(),
       MessageType: messageType,
       Avatar: avatar,
       CardStyle: cardStyle,
     });
-    if (ok) {
+    if (res.ok) {
       setName("");
       setMessage("");
+    } else if (res.error) {
+      setErrorMsg(res.error);
     }
   }
 
@@ -296,10 +298,20 @@ export function WishComposer({ submitting, onSubmitWish }: WishComposerProps) {
             id="send"
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[var(--gold)] px-8 text-base font-semibold text-[var(--on-gold)] shadow-[0_10px_24px_rgba(168,124,50,0.22)] transition-transform duration-150 hover:-translate-y-0.5 hover:bg-[var(--gold-bright)] disabled:pointer-events-none disabled:opacity-60"
+            aria-busy={submitting}
+            className="inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[var(--gold)] px-8 text-base font-semibold text-[var(--on-gold)] shadow-[0_10px_24px_rgba(168,124,50,0.22)] transition-transform duration-150 hover:-translate-y-0.5 hover:bg-[var(--gold-bright)] disabled:pointer-events-none disabled:opacity-75"
           >
-            <Send className="h-4 w-4" aria-hidden="true" />
-            <span>{submitting ? "جاري الإرسال…" : "ابعت التهنئة"}</span>
+            {submitting ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                <span>جاري الإرسال والتأكيد…</span>
+              </>
+            ) : (
+              <>
+                <Send className="h-4 w-4" aria-hidden="true" />
+                <span>ابعت التهنئة</span>
+              </>
+            )}
           </button>
         </form>
 

@@ -26,7 +26,6 @@ export interface Wish {
   Avatar: string;
   CardStyle: CardStyleId;
   Timestamp?: string;
-  isLocalOptimistic?: boolean;
 }
 
 export function safeImg(url?: string): string {
@@ -101,10 +100,36 @@ export function searchAndFilterWishes(
   });
 }
 
-export function mergeLocalAndRemoteWishes(remote: Wish[], local: Wish[]): Wish[] {
-  const seen = new Set(remote.map((w) => `${w.Name}::${w.Message}`));
-  const uniqueLocal = local.filter((w) => !seen.has(`${w.Name}::${w.Message}`));
-  return [...uniqueLocal, ...remote];
+function normalizeMatchText(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+export function containsConfirmedWish(
+  remoteWishes: Wish[],
+  submitted: Pick<Wish, "Name" | "Message">
+): boolean {
+  const targetName = normalizeMatchText(submitted.Name);
+  const targetMessage = normalizeMatchText(submitted.Message);
+  return remoteWishes.some(
+    (w) =>
+      normalizeMatchText(w.Name) === targetName &&
+      normalizeMatchText(w.Message) === targetMessage
+  );
+}
+
+export function isValidPostResponseBody(rawText: string): boolean {
+  const trimmed = rawText.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object") return true;
+    if (parsed.ok === false || parsed.success === false) return false;
+    if (typeof parsed.status === "string" && /^err/i.test(parsed.status)) return false;
+    if (typeof parsed.error === "string" && parsed.error.trim().length > 0) return false;
+    return true;
+  } catch {
+    return !/^error[:\s]/i.test(trimmed);
+  }
 }
 
 export interface WishValidationResult {

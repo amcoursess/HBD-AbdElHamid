@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  containsConfirmedWish,
   filterPublicWishes,
   isSecretWish,
-  mergeLocalAndRemoteWishes,
+  isValidPostResponseBody,
   safeImg,
   safeStyle,
   searchAndFilterWishes,
@@ -61,18 +62,27 @@ test("searchAndFilterWishes filters by text query and card style", () => {
   assert.equal(searchAndFilterWishes(wishes, "أحمد", "Style4").length, 0);
 });
 
-test("mergeLocalAndRemoteWishes deduplicates already synced optimistic wishes", () => {
+test("containsConfirmedWish verifies submitted wish is present in backend data", () => {
   const remote = [
-    { Name: "سارة", Message: "كل عام وانت بخير", MessageType: PUBLIC, Avatar: AVATARS[1].src, CardStyle: "Style5" as const },
+    { Name: "سارة  أحمد", Message: "كل عام   وانت بخير", MessageType: PUBLIC, Avatar: AVATARS[1].src, CardStyle: "Style5" as const },
   ];
-  const local = [
-    { Name: "سارة", Message: "كل عام وانت بخير", MessageType: PUBLIC, Avatar: AVATARS[1].src, CardStyle: "Style5" as const },
-    { Name: "يوسف", Message: "أحلى عيد ميلاد", MessageType: PUBLIC, Avatar: AVATARS[0].src, CardStyle: "Style1" as const },
-  ];
-  const merged = mergeLocalAndRemoteWishes(remote, local);
-  assert.equal(merged.length, 2);
-  assert.equal(merged[0].Name, "يوسف");
-  assert.equal(merged[1].Name, "سارة");
+  assert.equal(
+    containsConfirmedWish(remote, { Name: "سارة أحمد", Message: "كل عام وانت بخير" }),
+    true
+  );
+  assert.equal(
+    containsConfirmedWish(remote, { Name: "يوسف", Message: "أحلى عيد ميلاد" }),
+    false
+  );
+});
+
+test("isValidPostResponseBody catches backend JSON/text errors and accepts success responses", () => {
+  assert.equal(isValidPostResponseBody('{"status":"success"}'), true);
+  assert.equal(isValidPostResponseBody('{"ok":true}'), true);
+  assert.equal(isValidPostResponseBody(""), true);
+  assert.equal(isValidPostResponseBody('{"ok":false}'), false);
+  assert.equal(isValidPostResponseBody('{"status":"error","error":"failed"}'), false);
+  assert.equal(isValidPostResponseBody("Error: sheet write failed"), false);
 });
 
 test("validateWishDraft rejects blank inputs and accepts valid wishes", () => {
