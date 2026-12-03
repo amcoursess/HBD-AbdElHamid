@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import html2canvas from "html2canvas";
 import { Download, Copy, Check, ChevronRight, ChevronLeft, X } from "lucide-react";
 import { type Wish } from "../utils/wishes";
+import {
+  renderWishCardPngBlob,
+  sanitizeCardFilename,
+  triggerBlobDownload,
+} from "../utils/exportWishCard";
 import { WishPaper } from "./WishPaper";
 
 interface WishViewerDialogProps {
@@ -22,8 +26,9 @@ export function WishViewerDialog({
   onToast,
 }: WishViewerDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const paperHostRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -32,53 +37,28 @@ export function WishViewerDialog({
     if (wish) {
       if (!dlg.open) dlg.showModal();
       setCopied(false);
+      setDownloaded(false);
+      setDownloadError(null);
     } else if (dlg.open) {
       dlg.close();
     }
   }, [wish]);
 
   async function handleDownload() {
-    if (!wish || !paperHostRef.current) return;
-    const target = paperHostRef.current.querySelector(".paper") as HTMLElement | null;
-    if (!target) return;
-
+    if (!wish || downloading) return;
     setDownloading(true);
+    setDownloadError(null);
     try {
-      let dataUrl: string;
-      try {
-        const canvas = await html2canvas(target, {
-          useCORS: true,
-          allowTaint: false,
-          scale: 2,
-          backgroundColor: null,
-          logging: false,
-        });
-        dataUrl = canvas.toDataURL("image/png");
-      } catch {
-        const initial = (wish.Name || "ع").trim().charAt(0) || "ع";
-        const canvas = await html2canvas(target, {
-          scale: 2,
-          backgroundColor: null,
-          logging: false,
-          onclone: (doc) => {
-            doc.querySelectorAll("#viewBody img").forEach((imgEl) => {
-              const badge = doc.createElement("span");
-              badge.textContent = initial;
-              badge.style.cssText =
-                "display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:9999px;border:2px solid #a87c32;background:#eceae3;color:#a87c32;font-weight:700;font-size:18px;flex-shrink:0;";
-              imgEl.replaceWith(badge);
-            });
-          },
-        });
-        dataUrl = canvas.toDataURL("image/png");
-      }
-      const link = document.createElement("a");
-      link.href = dataUrl;
-      link.download = `HBD-${(wish.Name || "card").trim()}.png`;
-      link.click();
+      const blob = await renderWishCardPngBlob(wish);
+      const filename = sanitizeCardFilename(wish.Name || "card");
+      triggerBlobDownload(blob, filename);
+      setDownloaded(true);
       onToast("تم تحميل الكارت كصورة!");
+      window.setTimeout(() => setDownloaded(false), 2400);
     } catch {
-      onToast("التحميل فشل. تقدر تاخد سكرين شوت أو تنسخ النص.");
+      const msg = "التحميل فشل. تقدر تاخد سكرين شوت أو تنسخ النص.";
+      setDownloadError(msg);
+      onToast(msg);
     } finally {
       setDownloading(false);
     }
@@ -109,7 +89,7 @@ export function WishViewerDialog({
     >
       {wish ? (
         <div className="relative">
-          <div ref={paperHostRef} id="viewBody" className="pt-4">
+          <div id="viewBody" className="pt-4">
             <WishPaper wish={wish} />
           </div>
 
@@ -121,8 +101,14 @@ export function WishViewerDialog({
               disabled={downloading}
               className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[var(--gold)] px-6 text-sm font-semibold text-[var(--on-gold)] transition-transform hover:-translate-y-0.5 disabled:opacity-60"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>{downloading ? "ثواني…" : "حمّل كصورة"}</span>
+              {downloaded ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>
+                {downloading ? "جاري الحفظ…" : downloaded ? "تم حفظ الصورة" : "حمّل كصورة"}
+              </span>
             </button>
 
             <button
@@ -149,6 +135,12 @@ export function WishViewerDialog({
               <span>إغلاق</span>
             </button>
           </div>
+
+          {downloadError ? (
+            <p role="alert" className="mt-3 text-center text-xs font-medium text-[#a8321f]">
+              {downloadError}
+            </p>
+          ) : null}
 
           {totalCount > 1 ? (
             <div className="mt-4 flex items-center justify-center gap-4 text-xs text-[var(--ink-muted)]">

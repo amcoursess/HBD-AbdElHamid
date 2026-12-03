@@ -9,6 +9,7 @@ import {
   searchAndFilterWishes,
   validateWishDraft,
 } from "./wishes";
+import { sanitizeCardFilename, wrapTextLines } from "./exportWishCard";
 import { AVATARS, PUBLIC, SECRET } from "../constants/wishesConfig";
 
 test("safeImg preserves existing GIF/image URLs, upgrades svgrepo http->https, and falls back safely", () => {
@@ -91,4 +92,16 @@ test("filterPublicWishes preserves exact Avatar from row[4] and object Avatar fi
   ]);
   assert.equal(fromTuple[0].Avatar, gifUrl);
   assert.equal(fromObj[0].Avatar, svgUrl);
+});
+
+test("wrapTextLines wraps Arabic paragraphs cleanly and honors explicit newlines", () => {
+  const lines = wrapTextLines("كل سنة وانت\nطيب يا عبحميد وعقبال مية سنة", 120, (s) => s.length * 10);
+  assert.equal(lines[0], "كل سنة وانت");
+  assert.ok(lines.length >= 3);
+  assert.ok(lines.every((l) => l.length * 10 <= 120));
+});
+
+test("sanitizeCardFilename removes unsafe filesystem characters and keeps Arabic names", () => {
+  assert.equal(sanitizeCardFilename("أحمد / محمد:*?"), "HBD-أحمد-محمد.png");
+  assert.equal(sanitizeCardFilename("   "), "HBD-card.png");
 });
