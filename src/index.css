@@ -1,0 +1,244 @@
+@import "tailwindcss";
+
+/* Porcelain page, navy ink, champagne gold: the palette of the 2025 portrait, lightened. */
+:root {
+  --bg-canvas: #f6f5f1;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eceae3;
+  --line-subtle: rgba(20, 33, 61, 0.12);
+  --line-gold: rgba(160, 120, 48, 0.4);
+  --ink-primary: #14213d;
+  --ink-muted: #5d6881;
+  --gold: #a87c32;
+  --gold-bright: #8f6620;
+  --gold-soft: #e9dcc0;
+  --on-gold: #ffffff;
+  --coral: #c8553d;
+  --mint: #1f8a6e;
+  --font-display: "Thmanyah Serif Text", "IBM Plex Sans Arabic", serif;
+  --font-body: "IBM Plex Sans Arabic", "Readex Pro", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--ink-primary);
+  background-color: var(--bg-canvas);
+  overflow-x: clip;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display { font-family: var(--font-display); font-weight: 700; }
+.font-body { font-family: var(--font-body); }
+
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* ---------------- Sticky Note Cards on a Porcelain Wall ---------------- */
+.paper {
+  position: relative;
+  padding: 32px 22px 22px;
+  background-color: var(--card-bg);
+  color: var(--card-fg);
+  border: 1px solid var(--card-bd);
+  border-radius: 6px 6px 14px 6px;
+  box-shadow:
+    0 2px 4px rgba(20, 33, 61, 0.06),
+    0 14px 28px -12px rgba(20, 33, 61, 0.24);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Realistic translucent sticky tape on top center */
+.paper::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 84px;
+  height: 22px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    color-mix(in srgb, var(--card-ac) 26%, rgba(242, 232, 207, 0.85)) 50%,
+    rgba(255, 255, 255, 0.48) 100%
+  );
+  border: 1px solid rgba(20, 33, 61, 0.08);
+  border-left: 2px dashed rgba(20, 33, 61, 0.14);
+  border-right: 2px dashed rgba(20, 33, 61, 0.14);
+  border-radius: 2px;
+  box-shadow: 0 3px 6px -2px rgba(20, 33, 61, 0.18);
+  transform: translateX(-50%) rotate(var(--tape-rot, -2.5deg));
+  pointer-events: none;
+}
+
+/* Subtle folded corner curl on bottom-left of note */
+.paper::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(
+    135deg,
+    rgba(20, 33, 61, 0.08) 45%,
+    transparent 50%
+  );
+  border-top-right-radius: 6px;
+  pointer-events: none;
+}
+
+.wish-card {
+  display: block;
+  width: 100%;
+  text-align: start;
+  break-inside: avoid;
+  margin-bottom: 28px;
+  padding-top: 14px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.wish-card .paper {
+  transform: rotate(var(--note-tilt, 0deg));
+}
+
+.wish-card:nth-child(3n + 1) {
+  --note-tilt: -1.1deg;
+  --tape-rot: 2.2deg;
+}
+
+.wish-card:nth-child(3n + 2) {
+  --note-tilt: 0.85deg;
+  --tape-rot: -2.8deg;
+}
+
+.wish-card:nth-child(3n) {
+  --note-tilt: -0.4deg;
+  --tape-rot: 1.6deg;
+}
+
+.wish-card:hover .paper,
+.wish-card:focus-visible .paper {
+  transform: rotate(0deg) translateY(-5px);
+  box-shadow:
+    0 4px 8px rgba(20, 33, 61, 0.08),
+    0 24px 44px -14px rgba(20, 33, 61, 0.3),
+    0 0 0 1px var(--card-ac);
+}
+
+.paper-message { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; }
+
+.wish-card .paper-message {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* IDs must stay identical to the saved Google Sheet records */
+.c-Style1  { --card-bg: #fbf6e8; --card-fg: #3a2a07; --card-ac: #b8862b; --card-bd: #e6d4a3; }
+.c-Style2  { --card-bg: #eef4fc; --card-fg: #142c52; --card-ac: #3f7fd0; --card-bd: #c6d9f1; }
+.c-Style3  { --card-bg: #fff4d6; --card-fg: #3d2a00; --card-ac: #f0a81b; --card-bd: #f6dc96; }
+.c-Style4  { --card-bg: #eaf6f1; --card-fg: #0d3f33; --card-ac: #1f9d7e; --card-bd: #bfe3d6; }
+.c-Style5  { --card-bg: #fbeef3; --card-fg: #5a1838; --card-ac: #d6558a; --card-bd: #f0c6d7; }
+.c-Style6  { --card-bg: #f2eefb; --card-fg: #2c1b5c; --card-ac: #7d5fd6; --card-bd: #d6cbf0; }
+.c-Style7  { --card-bg: #14213d; --card-fg: #e6f4f8; --card-ac: #3cc7dc; --card-bd: #14213d; }
+.c-Style8  { --card-bg: #ffffff; --card-fg: #262630; --card-ac: #9aa3b5; --card-bd: #dcdfe6;
+  background-image: repeating-linear-gradient(transparent 0 33px, #e3e8f1 33px 34px); }
+.c-Style9  { --card-bg: #f8eee6; --card-fg: #4a230d; --card-ac: #c4733f; --card-bd: #e8cdb7; }
+.c-Style10 { --card-bg: #fbecee; --card-fg: #5e111b; --card-ac: #c63a4b; --card-bd: #efc3c9; }
+
+/* ---------------- Candle Animations ---------------- */
+.candle-flame {
+  transform-origin: 32px 42px;
+  animation: flameFlicker 1.3s ease-in-out infinite alternate;
+  transition: opacity 0.25s ease;
+}
+
+.candle-halo {
+  transform-origin: 32px 28px;
+  animation: haloPulse 2.2s ease-in-out infinite alternate;
+  transition: opacity 0.3s ease;
+}
+
+.candle-out .candle-flame,
+.candle-out .candle-halo {
+  opacity: 0;
+  animation: none;
+}
+
+.candle-smoke {
+  opacity: 0;
+  transform-origin: 32px 34px;
+}
+
+.candle-out .candle-smoke {
+  animation: smokeRise 1.8s ease-out forwards;
+}
+
+@keyframes flameFlicker {
+  from { transform: scale(1) rotate(-2.5deg); }
+  to { transform: scale(1.08, 0.93) rotate(2.5deg); }
+}
+
+@keyframes haloPulse {
+  from { transform: scale(0.95); opacity: 0.72; }
+  to { transform: scale(1.12); opacity: 1; }
+}
+
+@keyframes smokeRise {
+  0% { opacity: 0.75; transform: translateY(0) scale(0.85); }
+  100% { opacity: 0; transform: translateY(-22px) scale(1.4); }
+}
+
+/* ---------------- Skeleton ---------------- */
+.skeleton-card {
+  height: 184px;
+  margin-bottom: 26px;
+  border-radius: 14px;
+  border: 1px solid var(--line-subtle);
+  background: linear-gradient(100deg, #ffffff 28%, #eceae3 50%, #ffffff 72%) 0 0 / 300% 100%;
+  animation: cardShimmer 1.4s infinite;
+  break-inside: avoid;
+}
+@keyframes cardShimmer { to { background-position: -300% 0; } }
+
+/* ---------------- Dialog ---------------- */
+dialog.wish-dialog {
+  margin: auto;
+  width: min(490px, calc(100% - 28px));
+  padding: 20px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  overflow: visible;
+}
+dialog.wish-dialog::backdrop { background: rgba(246, 245, 241, 0.82); backdrop-filter: blur(10px); }
+
+.avatar-strip::-webkit-scrollbar { height: 6px; }
+.avatar-strip::-webkit-scrollbar-track { background: rgba(20, 33, 61, 0.06); border-radius: 999px; }
+.avatar-strip::-webkit-scrollbar-thumb { background: rgba(168, 124, 50, 0.45); border-radius: 999px; }
+
+/* Hero portrait frame */
+.portrait-frame {
+  border-radius: 999px 999px 22px 22px;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid var(--line-gold);
+  box-shadow: 0 30px 60px -28px rgba(20, 33, 61, 0.45);
+}
+.portrait-frame > div { border-radius: 999px 999px 14px 14px; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  filterPublicWishes,
+  isSecretWish,
+  mergeLocalAndRemoteWishes,
+  safeImg,
+  safeStyle,
+  searchAndFilterWishes,
+  validateWishDraft,
+} from "./wishes";
+import { AVATARS, PUBLIC, SECRET } from "../constants/wishesConfig";
+
+test("safeImg preserves existing GIF/image URLs, upgrades svgrepo http->https, and falls back safely", () => {
+  assert.equal(safeImg("https://example.com/a.svg"), "https://example.com/a.svg");
+  assert.equal(safeImg("/assets/aistudio/pic.jpg"), "/assets/aistudio/pic.jpg");
+  const legacyGif = "https://i.ibb.co/x8P7TXJ4/man-avatar-animation-gif-download-10059473.gif";
+  assert.equal(safeImg(legacyGif), legacyGif);
+  assert.equal(
+    safeImg("http://svgrepo.com/show/404543/avatar-beard-man-person.svg"),
+    "https://www.svgrepo.com/show/404543/avatar-beard-man-person.svg"
+  );
+  assert.equal(safeImg("javascript:alert(1)"), AVATARS[0].src);
+  assert.equal(safeImg(""), AVATARS[0].src);
+});
+
+test("safeStyle validates known Style1..Style10 ids and defaults to Style1", () => {
+  assert.equal(safeStyle("Style4"), "Style4");
+  assert.equal(safeStyle("Style10"), "Style10");
+  assert.equal(safeStyle("UnknownStyle"), "Style1");
+});
+
+test("isSecretWish identifies Arabic and English secret markers", () => {
+  assert.equal(isSecretWish({ MessageType: SECRET }), true);
+  assert.equal(isSecretWish({ type: "Secret message" }), true);
+  assert.equal(isSecretWish({ MessageType: PUBLIC }), false);
+});
+
+test("filterPublicWishes drops empty or secret messages and reverses order", () => {
+  const raw = [
+    { Name: "أول", Message: "تهنئة قديمة", MessageType: PUBLIC, CardStyle: "Style2" },
+    { Name: "سري", Message: "كلام خاص", MessageType: SECRET, CardStyle: "Style3" },
+    { Name: "فاضي", Message: "   ", MessageType: PUBLIC },
+    { Name: "ثاني", Message: "تهنئة جديدة", MessageType: PUBLIC, CardStyle: "Style5" },
+  ];
+  const filtered = filterPublicWishes(raw);
+  assert.equal(filtered.length, 2);
+  assert.equal(filtered[0].Name, "ثاني");
+  assert.equal(filtered[0].CardStyle, "Style5");
+  assert.equal(filtered[1].Name, "أول");
+});
+
+test("searchAndFilterWishes filters by text query and card style", () => {
+  const wishes = filterPublicWishes([
+    { Name: "أحمد", Message: "كل سنة وانت بخير", CardStyle: "Style1", MessageType: PUBLIC },
+    { Name: "مريم", Message: "عيد ميلاد سعيد يا بطل", CardStyle: "Style4", MessageType: PUBLIC },
+  ]);
+  assert.equal(searchAndFilterWishes(wishes, "سعيد").length, 1);
+  assert.equal(searchAndFilterWishes(wishes, "", "Style1").length, 1);
+  assert.equal(searchAndFilterWishes(wishes, "أحمد", "Style4").length, 0);
+});
+
+test("mergeLocalAndRemoteWishes deduplicates already synced optimistic wishes", () => {
+  const remote = [
+    { Name: "سارة", Message: "كل عام وانت بخير", MessageType: PUBLIC, Avatar: AVATARS[1].src, CardStyle: "Style5" as const },
+  ];
+  const local = [
+    { Name: "سارة", Message: "كل عام وانت بخير", MessageType: PUBLIC, Avatar: AVATARS[1].src, CardStyle: "Style5" as const },
+    { Name: "يوسف", Message: "أحلى عيد ميلاد", MessageType: PUBLIC, Avatar: AVATARS[0].src, CardStyle: "Style1" as const },
+  ];
+  const merged = mergeLocalAndRemoteWishes(remote, local);
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].Name, "يوسف");
+  assert.equal(merged[1].Name, "سارة");
+});
+
+test("validateWishDraft rejects blank inputs and accepts valid wishes", () => {
+  assert.equal(validateWishDraft("", "رسالة").valid, false);
+  assert.equal(validateWishDraft("أحمد", "   ").valid, false);
+  assert.equal(validateWishDraft("أحمد", "كل سنة وانت طيب").valid, true);
+});
+
+test("filterPublicWishes preserves exact Avatar from row[4] and object Avatar field", () => {
+  const gifUrl = "https://i.ibb.co/35FhtxtL/girl-avatar-animation-gif-download-10059480.gif";
+  const svgUrl = "https://www.svgrepo.com/show/384671/account-avatar-profile-user-14.svg";
+  const fromTuple = filterPublicWishes([
+    ["2026-01-01", "سارة", "كل سنة وانت طيب", PUBLIC, gifUrl, "Style2"],
+  ]);
+  const fromObj = filterPublicWishes([
+    { Name: "عمر", Message: "أحلى أمنيات", MessageType: PUBLIC, Avatar: svgUrl, CardStyle: "Style3" },
+  ]);
+  assert.equal(fromTuple[0].Avatar, gifUrl);
+  assert.equal(fromObj[0].Avatar, svgUrl);
+});

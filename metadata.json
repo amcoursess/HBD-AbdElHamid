@@ -1,0 +1,8 @@
+{
+  "name": "عيد ميلاد عبدالحميد — HBD AbdElHamid",
+  "description": "صفحة تفاعلية لتلقي رسائل التهنئة والذكريات في عيد ميلاد عبدالحميد مع حيطة تهاني ومصمم كروت مباشر.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

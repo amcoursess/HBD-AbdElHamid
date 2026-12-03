@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>عيد ميلاد عبدالحميد</title>
+<meta name="theme-color" content="#0A2239">
+<link rel="icon" type="image/png" href="https://i.ibb.co/HLzZzwj8/Ico.png">
+
+<meta property="og:title" content="عيد ميلاد عبدالحميد">
+<meta property="og:description" content="شاركونا الاحتفال بعيد ميلاد عبدالحميد!">
+<meta property="og:image" content="https://i.ibb.co/nNsJ9JPn/HBD27-Thumbnail.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="عيد ميلاد عبدالحميد">
+<meta name="twitter:description" content="شاركوني رسايلكم بعيد ميلادي!">
+<meta name="twitter:image" content="https://i.ibb.co/nNsJ9JPn/HBD27-Thumbnail.jpg">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" defer></script>
+<script src="script.js" defer></script>
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="#top">عبحميد</a>
+  <a class="btn sm" href="#write">اكتب تهنئتك</a>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <div class="hero-text">
+      <h1><span class="s">عيد ميلاد</span><span class="n">عبحميد</span></h1>
+      <p class="lead">سعيد بمشاركتكم رسائل عيد ميلادي. سيب لي تهنئة أو ذكرى فاكرها، وهتلاقيها هنا على الحيطة مع باقي التهاني.</p>
+      <div class="actions">
+        <a class="btn" href="#write">اكتب تهنئتك</a>
+        <a class="btn ghost" href="#wall"><span id="heroCount">شوف التهنئات</span></a>
+      </div>
+    </div>
+    <figure class="arch-wrap">
+      <button class="candle" id="candle" type="button" aria-label="اطفي الشمعة وتمنّى أمنية">
+        <svg viewBox="0 0 40 96" width="40" height="96" aria-hidden="true">
+          <g class="flame"><path d="M20 4c7 9 10 15 10 21a10 10 0 0 1-20 0c0-6 3-12 10-21z" fill="#FFC233"/><path d="M20 16c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z" fill="#FF5E4D"/></g>
+          <rect x="18.5" y="34" width="3" height="10" rx="1.5" fill="#F7EFE0"/>
+          <rect x="8" y="42" width="24" height="52" rx="4" fill="#6CB8FF"/>
+          <path d="M8 58l24-8M8 72l24-8M8 86l24-8" stroke="#F7EFE0" stroke-width="5" opacity=".85"/>
+        </svg>
+      </button>
+      <div class="arch"><img src="https://i.ibb.co/MxKwLHrG/HBD27-Post.jpg" alt="عبدالحميد" fetchpriority="high"></div>
+    </figure>
+  </section>
+
+  <section id="wall" class="wrap sec">
+    <div class="sec-head">
+      <h2>التهنئات <small id="count"></small></h2>
+      <label class="search"><span class="sr">ابحث في التهنئات</span>
+        <input id="q" type="search" placeholder="ابحث بالاسم أو بالكلمة" autocomplete="off">
+      </label>
+    </div>
+    <div id="grid" class="grid" aria-live="polite"></div>
+    <div id="empty" class="note" hidden></div>
+    <div class="more"><button class="btn ghost" id="more" type="button" hidden>عرض المزيد</button></div>
+  </section>
+
+  <section id="write" class="wrap sec">
+    <div class="sec-head"><h2>اكتب تهنئتك</h2></div>
+    <div class="write">
+      <form id="form" autocomplete="off">
+        <fieldset>
+          <legend>اختار شخصيتك</legend>
+          <div class="strip" id="avatars" role="group" aria-label="الشخصيات"></div>
+        </fieldset>
+
+        <div class="row">
+          <label class="f">الاسم
+            <input id="name" required maxlength="40" placeholder="اسمك إيه؟">
+          </label>
+          <fieldset class="f">
+            <legend>مين يشوفها؟</legend>
+            <div class="seg" id="type">
+              <button type="button" data-v="public" aria-pressed="true">الكل</button>
+              <button type="button" data-v="secret" aria-pressed="false">أنا بس</button>
+            </div>
+            <small id="typeHint">هتظهر على الحيطة لكل الزوار.</small>
+          </fieldset>
+        </div>
+
+        <label class="f">تهنئتك
+          <textarea id="msg" required rows="4" maxlength="500" placeholder="اكتب اللي في قلبك…"></textarea>
+          <small><span id="len">0</span> / 500</small>
+        </label>
+
+        <fieldset>
+          <legend>شكل الكارت: <b id="styleName"></b></legend>
+          <div class="swatches" id="styles" role="group" aria-label="شكل الكارت"></div>
+        </fieldset>
+
+        <button class="btn block" id="send" type="submit">ابعت التهنئة</button>
+      </form>
+
+      <aside class="preview" aria-label="معاينة الكارت">
+        <p class="cap">كده هيظهر كارتك</p>
+        <div id="pv"></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">© <span id="yr"></span> عبدالحميد · شكراً إنك هنا</footer>
+
+<dialog id="viewer">
+  <div id="viewBody"></div>
+  <div class="dlg-actions">
+    <button class="btn" id="dl" type="button">حمّل كصورة</button>
+    <button class="btn ghost" id="close" type="button">إغلاق</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
