@@ -30,7 +30,7 @@ export function Navbar() {
             href="#wall"
             className="whitespace-nowrap shrink-0 py-1 transition-colors hover:text-[var(--gold)]"
           >
-            حيطة التهاني
+            حائط التهاني
           </a>
           <a
             href="#write"

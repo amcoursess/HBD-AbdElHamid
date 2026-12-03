@@ -75,7 +75,7 @@ export function WishesWall({
       <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-display text-4xl text-[var(--ink-primary)] sm:text-5xl">
-            {year === currentYear ? "حيطة التهاني" : `حيطة تهاني ${year}`}
+            {year === currentYear ? "حائط التهاني" : `حيطة تهاني ${year}`}
             {totalCount > 0 ? (
               <small
                 id="count"
