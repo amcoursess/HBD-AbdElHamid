@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { Archive, Search, X } from "lucide-react";
 import { STYLES, type CardStyleId } from "../constants/wishesConfig";
 import { type Wish } from "../utils/wishes";
 import { WishPaper } from "./WishPaper";
@@ -6,11 +6,13 @@ import { WishPaper } from "./WishPaper";
 interface WishesWallProps {
   loading: boolean;
   error: boolean;
+  archiveNeedsLoad: boolean;
   totalCount: number;
   year: number;
   years: number[];
   currentYear: number;
   onYearChange: (year: number) => void;
+  onLoadArchive: () => void;
   filteredWishes: Wish[];
   shownCount: number;
   query: string;
@@ -25,11 +27,13 @@ interface WishesWallProps {
 export function WishesWall({
   loading,
   error,
+  archiveNeedsLoad,
   totalCount,
   year,
   years,
   currentYear,
   onYearChange,
+  onLoadArchive,
   filteredWishes,
   shownCount,
   query,
@@ -82,85 +86,115 @@ export function WishesWall({
             ) : null}
           </h2>
           <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
-            اضغط على أي كارت عشان تقرأه كامل أو تحمّله كصورة للذكرى.
+            {archiveNeedsLoad
+              ? `أرشيف تهاني ${year} محفوظ هنا، وتقدر تحمّله وقت ما تحب.`
+              : "اضغط على أي كارت عشان تقرأه كامل أو تحمّله كصورة للذكرى."}
           </p>
         </div>
 
-        <div className="relative w-full sm:w-[320px]">
-          <label htmlFor="q" className="sr-only">
-            ابحث في التهنئات
-          </label>
-          <Search
-            className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            id="q"
-            type="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="ابحث بالاسم أو بالكلمة…"
-            autoComplete="off"
-            className="w-full rounded-xl border border-[var(--line-subtle)] bg-[var(--bg-surface)] py-3 pr-11 pl-10 text-sm text-[var(--ink-primary)] placeholder-[#8a93a8] transition-colors focus:border-[var(--gold)] focus:outline-none"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => onQueryChange("")}
-              aria-label="مسح البحث"
-              className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
+        {!archiveNeedsLoad ? (
+          <div className="relative w-full sm:w-[320px]">
+            <label htmlFor="q" className="sr-only">
+              ابحث في التهنئات
+            </label>
+            <Search
+              className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              id="q"
+              type="search"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+              placeholder="ابحث بالاسم أو بالكلمة…"
+              autoComplete="off"
+              className="w-full rounded-xl border border-[var(--line-subtle)] bg-[var(--bg-surface)] py-3 pr-11 pl-10 text-sm text-[var(--ink-primary)] placeholder-[#8a93a8] transition-colors focus:border-[var(--gold)] focus:outline-none"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => onQueryChange("")}
+                aria-label="مسح البحث"
+                className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Interactive Style Filter Tabs */}
-      <div
-        role="group"
-        aria-label="تصفية حسب تصميم الكارت"
-        className="mb-9 flex flex-wrap items-center gap-2"
-      >
-        <button
-          type="button"
-          onClick={() => onStyleFilterChange("ALL")}
-          aria-pressed={styleFilter === "ALL"}
-          className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
-            styleFilter === "ALL"
-              ? "bg-[var(--gold)] text-[var(--on-gold)] font-semibold"
-              : "border border-[var(--line-subtle)] bg-[var(--bg-surface)]/80 text-[var(--ink-muted)] hover:border-[var(--gold)] hover:text-[var(--ink-primary)]"
-          }`}
+      {!archiveNeedsLoad ? (
+        <div
+          role="group"
+          aria-label="تصفية حسب تصميم الكارت"
+          className="mb-9 flex flex-wrap items-center gap-2"
         >
-          كل التصاميم
-        </button>
-        {STYLES.map((style) => {
-          const active = styleFilter === style.id;
-          return (
-            <button
-              key={style.id}
-              type="button"
-              onClick={() => onStyleFilterChange(style.id)}
-              aria-pressed={active}
-              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
-                active
-                  ? "bg-[var(--gold)] text-[var(--on-gold)] font-semibold"
-                  : "border border-[var(--line-subtle)] bg-[var(--bg-surface)]/80 text-[var(--ink-muted)] hover:border-[var(--gold)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                style={{ backgroundColor: style.bg, borderColor: style.bd }}
-                className="h-3 w-3 rounded-full border"
-              />
-              <span>{style.name}</span>
-            </button>
-          );
-        })}
-      </div>
+          <button
+            type="button"
+            onClick={() => onStyleFilterChange("ALL")}
+            aria-pressed={styleFilter === "ALL"}
+            className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
+              styleFilter === "ALL"
+                ? "bg-[var(--gold)] text-[var(--on-gold)] font-semibold"
+                : "border border-[var(--line-subtle)] bg-[var(--bg-surface)]/80 text-[var(--ink-muted)] hover:border-[var(--gold)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            كل التصاميم
+          </button>
+          {STYLES.map((style) => {
+            const active = styleFilter === style.id;
+            return (
+              <button
+                key={style.id}
+                type="button"
+                onClick={() => onStyleFilterChange(style.id)}
+                aria-pressed={active}
+                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
+                  active
+                    ? "bg-[var(--gold)] text-[var(--on-gold)] font-semibold"
+                    : "border border-[var(--line-subtle)] bg-[var(--bg-surface)]/80 text-[var(--ink-muted)] hover:border-[var(--gold)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: style.bg, borderColor: style.bd }}
+                  className="h-3 w-3 rounded-full border"
+                />
+                <span>{style.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
-      {/* Loading Skeletons */}
-      {loading ? (
+      {/* On-Demand Archive Prompt OR Loading Skeletons OR States */}
+      {archiveNeedsLoad ? (
+        <div
+          id="archivePrompt"
+          className="rounded-2xl border border-[var(--line-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center shadow-[0_8px_24px_rgba(20,33,61,0.05)]"
+        >
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--gold)]/12 text-[var(--gold)]">
+            <Archive className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h3 className="font-display text-2xl text-[var(--ink-primary)]">
+            ذكريات سنة {year}
+          </h3>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--ink-muted)]">
+            عشان نحافظ على سرعة الموقع وتصفحك يكون خفيف، رسائل {year} بتتحمّل عند الطلب بس.
+          </p>
+          <button
+            id="loadArchiveBtn"
+            type="button"
+            onClick={onLoadArchive}
+            className="mt-6 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--ink-primary)] px-7 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(20,33,61,0.18)] transition-transform duration-150 hover:-translate-y-0.5"
+          >
+            <Archive className="h-4 w-4 text-[var(--gold-soft)]" aria-hidden="true" />
+            <span>عرض ذكريات {year}</span>
+          </button>
+        </div>
+      ) : loading ? (
         <div
           id="grid"
           aria-busy="true"

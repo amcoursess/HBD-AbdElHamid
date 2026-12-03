@@ -70,8 +70,8 @@ export default function App() {
   const [year, setYear] = useState<number>(CURRENT_YEAR);
   const [remoteByYear, setRemoteByYear] = useState<Record<number, Wish[]>>({});
   const [localWishes, setLocalWishes] = useState<Wish[]>(() => loadLocalWishes());
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [loadingYear, setLoadingYear] = useState<number | null>(CURRENT_YEAR);
+  const [errorYear, setErrorYear] = useState<number | null>(null);
 
   const [query, setQuery] = useState("");
   const [styleFilter, setStyleFilter] = useState<CardStyleId | "ALL">("ALL");
@@ -108,36 +108,40 @@ export default function App() {
   const fetchWishes = useCallback(
     async (targetYear: number, quiet = false) => {
       if (!quiet) {
-        setLoading(true);
-        setError(false);
+        setLoadingYear(targetYear);
+        setErrorYear((prev) => (prev === targetYear ? null : prev));
       }
       try {
         const response = await fetch(`${CFG.api}?year=${targetYear}`);
         const data = (await response.json()) as RawWish[];
         if (!Array.isArray(data)) throw new Error("Invalid API payload");
         setRemoteByYear((prev) => ({ ...prev, [targetYear]: filterPublicWishes(data) }));
-        setError(false);
+        setErrorYear((prev) => (prev === targetYear ? null : prev));
       } catch {
-        if (!quiet) setError(true);
+        if (!quiet) setErrorYear(targetYear);
       } finally {
-        setLoading(false);
+        if (!quiet) {
+          setLoadingYear((prev) => (prev === targetYear ? null : prev));
+        }
       }
     },
     []
   );
 
-  // Fetch the current year always; past years only the first time they are opened.
+  // Fetch only the current year on initial load; archive years (e.g. 2025) load strictly on demand.
   useEffect(() => {
     fetchWishes(CURRENT_YEAR, false);
     const id = window.setInterval(() => fetchWishes(CURRENT_YEAR, true), CFG.refreshMs);
     return () => window.clearInterval(id);
   }, [fetchWishes]);
 
-  useEffect(() => {
-    if (year !== CURRENT_YEAR && remoteByYear[year] === undefined) fetchWishes(year, false);
-  }, [year, remoteByYear, fetchWishes]);
-
   const isCurrentYear = year === CURRENT_YEAR;
+  const archiveNeedsLoad =
+    !isCurrentYear &&
+    remoteByYear[year] === undefined &&
+    loadingYear !== year &&
+    errorYear !== year;
+
   const remoteWishes = useMemo(() => remoteByYear[year] ?? [], [remoteByYear, year]);
   const currentYearCount = useMemo(
     () => mergeLocalAndRemoteWishes(remoteByYear[CURRENT_YEAR] ?? [], localWishes).length,
@@ -229,20 +233,21 @@ export default function App() {
         />
 
         <WishesWall
-          loading={loading && allWishes.length === 0}
-          error={error}
+          loading={loadingYear === year && allWishes.length === 0}
+          error={errorYear === year && allWishes.length === 0}
+          archiveNeedsLoad={archiveNeedsLoad}
           totalCount={allWishes.length}
           year={year}
           years={YEARS}
           currentYear={CURRENT_YEAR}
           onYearChange={(y) => {
             setYear(y);
-            setError(false);
             setQuery("");
             setStyleFilter("ALL");
             setShownCount(CFG.page);
             setSelectedIdx(null);
           }}
+          onLoadArchive={() => fetchWishes(year, false)}
           filteredWishes={filteredWishes}
           shownCount={shownCount}
           query={query}
