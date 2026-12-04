@@ -5,10 +5,12 @@ import {
   filterPublicWishes,
   isSecretWish,
   isValidPostResponseBody,
+  mergeConfirmedWishesDelta,
   safeImg,
   safeStyle,
   searchAndFilterWishes,
   validateWishDraft,
+  wishIdentityKey,
 } from "./wishes";
 import { sanitizeCardFilename, wrapTextLines } from "./exportWishCard";
 import { AVATARS, PUBLIC, SECRET } from "../constants/wishesConfig";
@@ -114,4 +116,27 @@ test("wrapTextLines wraps Arabic paragraphs cleanly and honors explicit newlines
 test("sanitizeCardFilename removes unsafe filesystem characters and keeps Arabic names", () => {
   assert.equal(sanitizeCardFilename("أحمد / محمد:*?"), "HBD-أحمد-محمد.png");
   assert.equal(sanitizeCardFilename("   "), "HBD-card.png");
+});
+
+test("mergeConfirmedWishesDelta preserves unchanged wish references and counts new additions smoothly", () => {
+  const w1 = { Name: "أحمد", Message: "كل سنة وانت طيب", MessageType: PUBLIC, Avatar: AVATARS[0].src, CardStyle: "Style1" as const };
+  const w2 = { Name: "منة", Message: "عقبال سنين كتير", MessageType: PUBLIC, Avatar: AVATARS[1].src, CardStyle: "Style2" as const };
+  const prev = [w2, w1];
+
+  // Same items -> returns exact same array reference with changed=false
+  const same = mergeConfirmedWishesDelta(prev, [{ ...w2 }, { ...w1 }]);
+  assert.equal(same.changed, false);
+  assert.equal(same.addedCount, 0);
+  assert.equal(same.wishes, prev);
+
+  // One new item prepended -> reuses w2 and w1 exact references
+  const w3 = { Name: "سيف", Message: "عيد سعيد", MessageType: PUBLIC, Avatar: AVATARS[2].src, CardStyle: "Style3" as const };
+  const updated = mergeConfirmedWishesDelta(prev, [w3, { ...w2 }, { ...w1 }]);
+  assert.equal(updated.changed, true);
+  assert.equal(updated.addedCount, 1);
+  assert.equal(updated.wishes.length, 3);
+  assert.equal(updated.wishes[0].Name, "سيف");
+  assert.equal(updated.wishes[1], w2);
+  assert.equal(updated.wishes[2], w1);
+  assert.ok(wishIdentityKey(w1).includes("أحمد"));
 });

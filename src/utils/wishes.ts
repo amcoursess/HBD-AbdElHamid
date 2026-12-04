@@ -104,6 +104,110 @@ function normalizeMatchText(value: string): string {
   return value.trim().replace(/\s+/g, " ");
 }
 
+export function wishIdentityKey(
+  wish: Pick<Wish, "Timestamp" | "Name" | "Message" | "CardStyle" | "Avatar">
+): string {
+  return [
+    (wish.Timestamp ?? "").trim(),
+    normalizeMatchText(wish.Name),
+    normalizeMatchText(wish.Message),
+    wish.CardStyle,
+    wish.Avatar,
+  ].join("|");
+}
+
+export interface DeltaMergeResult {
+  wishes: Wish[];
+  addedCount: number;
+  changed: boolean;
+}
+
+/**
+ * Incrementally reconciles newly fetched backend wishes against existing confirmed state:
+ * - Returns the exact previous array reference when nothing changed (zero React re-renders).
+ * - Preserves existing object references for unchanged wishes so cards & avatars never flicker.
+ * - Counts newly added items so UI can expand gracefully without reloading everything.
+ */
+export function mergeConfirmedWishesDelta(
+  prevWishes: Wish[],
+  nextWishes: Wish[]
+): DeltaMergeResult {
+  if (prevWishes.length === 0) {
+    return { wishes: nextWishes, addedCount: nextWishes.length, changed: nextWishes.length > 0 };
+  }
+
+  const prevQueues = new Map<string, Wish[]>();
+  for (const w of prevWishes) {
+    const key = wishIdentityKey(w);
+    const q = prevQueues.get(key);
+    if (q) q.push(w);
+    else prevQueues.set(key, [w]);
+  }
+
+  let addedCount = 0;
+  let sameOrderAndRefs = prevWishes.length === nextWishes.length;
+  const merged: Wish[] = new Array(nextWishes.length);
+
+  for (let i = 0; i < nextWishes.length; i++) {
+    const candidate = nextWishes[i];
+    const key = wishIdentityKey(candidate);
+    const q = prevQueues.get(key);
+    const reused = q && q.length > 0 ? q.shift()! : null;
+
+    if (reused) {
+      merged[i] = reused;
+      if (reused !== prevWishes[i]) sameOrderAndRefs = false;
+    } else {
+      merged[i] = candidate;
+      addedCount++;
+      sameOrderAndRefs = false;
+    }
+  }
+
+  if (sameOrderAndRefs) {
+    return { wishes: prevWishes, addedCount: 0, changed: false };
+  }
+
+  return { wishes: merged, addedCount, changed: true };
+}
+
+const CONFIRMED_CACHE_KEY = "abdelhamid_hbd_confirmed_cache_v1";
+
+interface YearCacheEntry {
+  wishes: Wish[];
+  updatedAt: number;
+}
+
+export function loadConfirmedWishesCache(year: number): Wish[] | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(CONFIRMED_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, YearCacheEntry>;
+    const entry = parsed?.[String(year)];
+    if (!entry || !Array.isArray(entry.wishes)) return null;
+    return entry.wishes;
+  } catch {
+    return null;
+  }
+}
+
+export function saveConfirmedWishesCache(year: number, wishes: Wish[]): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const raw = localStorage.getItem(CONFIRMED_CACHE_KEY);
+    const existing: Record<string, YearCacheEntry> = raw ? JSON.parse(raw) : {};
+    const safeStore = existing && typeof existing === "object" ? existing : {};
+    safeStore[String(year)] = {
+      wishes: wishes.slice(0, 150),
+      updatedAt: Date.now(),
+    };
+    localStorage.setItem(CONFIRMED_CACHE_KEY, JSON.stringify(safeStore));
+  } catch {
+    // ignore quota or privacy-mode errors
+  }
+}
+
 export function containsConfirmedWish(
   remoteWishes: Wish[],
   submitted: Pick<Wish, "Name" | "Message">

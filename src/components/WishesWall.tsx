@@ -1,6 +1,6 @@
 import { Archive, Search, X } from "lucide-react";
 import { STYLES, type CardStyleId } from "../constants/wishesConfig";
-import { type Wish } from "../utils/wishes";
+import { wishIdentityKey, type Wish } from "../utils/wishes";
 import { WishPaper } from "./WishPaper";
 
 interface WishesWallProps {
@@ -260,17 +260,25 @@ export function WishesWall({
             aria-live="polite"
             className="columns-1 gap-7 md:columns-2 lg:columns-3"
           >
-            {visibleWishes.map((wish, index) => (
-              <button
-                key={`${wish.Name}-${index}-${wish.CardStyle}`}
-                type="button"
-                onClick={() => onOpenCard(index)}
-                aria-label={`تهنئة من ${wish.Name}`}
-                className="wish-card"
-              >
-                <WishPaper wish={wish} />
-              </button>
-            ))}
+            {(() => {
+              const seenCounts = new Map<string, number>();
+              return visibleWishes.map((wish, index) => {
+                const baseKey = wishIdentityKey(wish);
+                const occurrence = (seenCounts.get(baseKey) ?? 0) + 1;
+                seenCounts.set(baseKey, occurrence);
+                return (
+                  <button
+                    key={`${baseKey}#${occurrence}`}
+                    type="button"
+                    onClick={() => onOpenCard(index)}
+                    aria-label={`تهنئة من ${wish.Name}`}
+                    className="wish-card"
+                  >
+                    <WishPaper wish={wish} />
+                  </button>
+                );
+              });
+            })()}
           </div>
 
           {hasMore ? (

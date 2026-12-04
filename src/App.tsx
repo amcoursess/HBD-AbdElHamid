@@ -6,6 +6,9 @@ import {
   containsConfirmedWish,
   filterPublicWishes,
   isValidPostResponseBody,
+  loadConfirmedWishesCache,
+  mergeConfirmedWishesDelta,
+  saveConfirmedWishesCache,
   searchAndFilterWishes,
   type RawWishInput,
   type Wish,
@@ -19,8 +22,35 @@ import { WishViewerDialog } from "./components/WishViewerDialog";
 
 const LEGACY_LOCAL_STORAGE_KEY = "abdelhamid_hbd_local_wishes_v1";
 
+declare global {
+  interface Window {
+    __EARLY_WISHES_2026__?: Promise<RawWishInput[] | null> | null;
+  }
+}
+
 function waitMs(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function fetchYearJsonWithTimeout(
+  targetYear: number,
+  timeoutMs = 10000
+): Promise<RawWishInput[] | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${CFG.api}?year=${targetYear}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as RawWishInput[];
+    return Array.isArray(data) ? data : null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 function fireCelebrationConfetti(big = true) {
@@ -52,8 +82,18 @@ function fireCelebrationConfetti(big = true) {
 
 export default function App() {
   const [year, setYear] = useState<number>(CURRENT_YEAR);
-  const [remoteByYear, setRemoteByYear] = useState<Record<number, Wish[]>>({});
-  const [loadingYear, setLoadingYear] = useState<number | null>(CURRENT_YEAR);
+  const [remoteByYear, setRemoteByYear] = useState<Record<number, Wish[]>>(() => {
+    const cached = loadConfirmedWishesCache(CURRENT_YEAR);
+    const initial: Record<number, Wish[]> = {};
+    if (cached && cached.length > 0) {
+      initial[CURRENT_YEAR] = cached;
+    }
+    return initial;
+  });
+  const [loadingYear, setLoadingYear] = useState<number | null>(() => {
+    const cached = loadConfirmedWishesCache(CURRENT_YEAR);
+    return cached && cached.length > 0 ? null : CURRENT_YEAR;
+  });
   const [errorYear, setErrorYear] = useState<number | null>(null);
 
   const [query, setQuery] = useState("");
@@ -69,6 +109,12 @@ export default function App() {
   const [toastOpen, setToastOpen] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
   const candleTimerRef = useRef<number | null>(null);
+  const lastFetchAtRef = useRef<number>(0);
+  const activeYearRef = useRef<number>(year);
+
+  useEffect(() => {
+    activeYearRef.current = year;
+  }, [year]);
 
   // Clean up any legacy localStorage wish cache from earlier builds
   useEffect(() => {
@@ -98,20 +144,54 @@ export default function App() {
   }, []);
 
   const fetchWishes = useCallback(
-    async (targetYear: number, quiet = false): Promise<Wish[] | null> => {
+    async (targetYear: number, quiet = false, useEarlyPrefetch = false): Promise<Wish[] | null> => {
       if (!quiet) {
         setLoadingYear(targetYear);
         setErrorYear((prev) => (prev === targetYear ? null : prev));
       }
+
       try {
-        const response = await fetch(`${CFG.api}?year=${targetYear}`, {
-          cache: "no-store",
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = (await response.json()) as RawWishInput[];
+        let data: RawWishInput[] | null = null;
+
+        if (useEarlyPrefetch && targetYear === CURRENT_YEAR && window.__EARLY_WISHES_2026__) {
+          const earlyPromise = window.__EARLY_WISHES_2026__;
+          window.__EARLY_WISHES_2026__ = null;
+          data = await earlyPromise;
+        }
+
+        if (!Array.isArray(data)) {
+          data = await fetchYearJsonWithTimeout(targetYear, 10000);
+        }
+
+        // One fast automatic retry on cold-start hiccup during initial load
+        if (!Array.isArray(data) && !quiet) {
+          await waitMs(650);
+          data = await fetchYearJsonWithTimeout(targetYear, 12000);
+        }
+
         if (!Array.isArray(data)) throw new Error("Invalid API payload");
+
         const parsed = filterPublicWishes(data);
-        setRemoteByYear((prev) => ({ ...prev, [targetYear]: parsed }));
+        lastFetchAtRef.current = Date.now();
+        saveConfirmedWishesCache(targetYear, parsed);
+
+        let addedToActiveView = 0;
+        setRemoteByYear((prev) => {
+          const existing = prev[targetYear] ?? [];
+          const delta = mergeConfirmedWishesDelta(existing, parsed);
+          if (!delta.changed && prev[targetYear] !== undefined) {
+            return prev;
+          }
+          if (existing.length > 0 && delta.addedCount > 0 && targetYear === activeYearRef.current) {
+            addedToActiveView = delta.addedCount;
+          }
+          return { ...prev, [targetYear]: delta.wishes };
+        });
+
+        if (addedToActiveView > 0) {
+          setShownCount((prev) => prev + addedToActiveView);
+        }
+
         setErrorYear((prev) => (prev === targetYear ? null : prev));
         return parsed;
       } catch {
@@ -126,11 +206,26 @@ export default function App() {
     []
   );
 
-  // Fetch only the current year on initial load; archive years (e.g. 2025) load strictly on demand.
+  // Initial load: reuse confirmed cache immediately if present while quietly checking delta;
+  // otherwise use early parallel prefetch so first-time visitors wait as little as possible.
   useEffect(() => {
-    fetchWishes(CURRENT_YEAR, false);
+    const hasInitialCache = Boolean(loadConfirmedWishesCache(CURRENT_YEAR)?.length);
+    fetchWishes(CURRENT_YEAR, hasInitialCache, true);
+
     const id = window.setInterval(() => fetchWishes(CURRENT_YEAR, true), CFG.refreshMs);
-    return () => window.clearInterval(id);
+    const onVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastFetchAtRef.current > 15000
+      ) {
+        fetchWishes(CURRENT_YEAR, true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [fetchWishes]);
 
   const isCurrentYear = year === CURRENT_YEAR;
@@ -208,11 +303,10 @@ export default function App() {
         return { ok: false, error: unconfirmedMsg };
       }
 
-      setRemoteByYear((prev) => ({ ...prev, [CURRENT_YEAR]: confirmedWishes }));
       setQuery("");
       setStyleFilter("ALL");
       setYear(CURRENT_YEAR);
-      setShownCount(CFG.page);
+      setShownCount((prev) => Math.max(prev, CFG.page));
       fireCelebrationConfetti(true);
       showToast("اتسجلت تهنئتك وظهرت رسمياً على الحيطة. شكراً ليك!");
       window.setTimeout(() => {
@@ -225,6 +319,16 @@ export default function App() {
       return { ok: false, error: netMsg };
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function handleLoadArchiveYear(targetYear: number) {
+    const cached = loadConfirmedWishesCache(targetYear);
+    if (cached && cached.length > 0) {
+      setRemoteByYear((prev) => ({ ...prev, [targetYear]: cached }));
+      fetchWishes(targetYear, true);
+    } else {
+      fetchWishes(targetYear, false);
     }
   }
 
@@ -270,7 +374,7 @@ export default function App() {
             setShownCount(CFG.page);
             setSelectedIdx(null);
           }}
-          onLoadArchive={() => fetchWishes(year, false)}
+          onLoadArchive={() => handleLoadArchiveYear(year)}
           filteredWishes={filteredWishes}
           shownCount={shownCount}
           query={query}
